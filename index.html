@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Service Marketplace Prototype</title>
+<style>
+  /* ====== CSS VARIABLES & RESET ====== */
+  :root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --bg: #f3f4f6;
+    --surface: #ffffff;
+    --text-main: #111827;
+    --text-muted: #6b7280;
+    --border: #e5e7eb;
+    --success: #10b981;
+    --warning: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { display: flex; justify-content: center; background-color: #d1d5db; height: 100vh; overflow: hidden; }
+  
+  /* ====== APP CONTAINER ====== */
+  #app {
+    width: 100%;
+    max-width: 375px;
+    height: 100vh;
+    background: var(--bg);
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 0 20px rgba(0,0,0,0.2);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ====== SCREEN ROUTING ====== */
+  .screen {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: var(--bg);
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+  }
+  .screen.active { transform: translateX(0); z-index: 20; }
+  .screen.fade-out { opacity: 0; pointer-events: none; transition: opacity 0.5s ease; }
+  .scrollable { flex: 1; overflow-y: auto; padding-bottom: 80px; }
+  .scrollable::-webkit-scrollbar { display: none; }
+
+  /* ====== UI COMPONENTS ====== */
+  .app-bar {
+    height: 60px; min-height: 60px;
+    background: var(--surface);
+    display: flex; align-items: center;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600; font-size: 18px; color: var(--text-main);
+    z-index: 30; position: relative;
+  }
+  .back-btn { margin-right: 16px; font-size: 24px; cursor: pointer; border: none; background: none; color: var(--primary); }
+  
+  .btn { display: block; width: 100%; padding: 14px; border-radius: 8px; border: none; font-size: 16px; font-weight: 600; cursor: pointer; text-align: center; margin-bottom: 12px; transition: background 0.2s; }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:active { background: var(--primary-dark); }
+  .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); }
+  .btn-success { background: var(--success); color: white; }
+  
+  .card { background: var(--surface); border-radius: 12px; padding: 16px; margin: 12px 16px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); cursor: pointer; }
+  .input-group { margin-bottom: 16px; padding: 0 16px; }
+  .input-group label { display: block; font-size: 14px; color: var(--text-muted); margin-bottom: 6px; }
+  .input-group input, .input-group select, .input-group textarea { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 16px; }
+
+  /* ====== SPECIFIC SCREENS ====== */
+  #splash { background: var(--primary); color: white; justify-content: center; align-items: center; z-index: 100; transform: translateX(0); }
+  #splash h1 { font-size: 32px; letter-spacing: 1px; }
+
+  .hero-img { height: 200px; background: #e0e7ff; margin-bottom: 24px; border-radius: 0 0 24px 24px; display: flex; align-items: center; justify-content: center; font-size: 48px; }
+  
+  .search-bar { margin: 16px; padding: 12px 16px; background: var(--surface); border-radius: 24px; color: var(--text-muted); box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+  .categories { display: flex; overflow-x: auto; padding: 0 16px 16px; gap: 12px; }
+  .categories::-webkit-scrollbar { display: none; }
+  .category-chip { background: var(--surface); padding: 8px 16px; border-radius: 20px; font-size: 14px; white-space: nowrap; border: 1px solid var(--border); }
+
+  .provider-card { display: flex; gap: 12px; }
+  .provider-avatar { width: 60px; height: 60px; border-radius: 30px; background: #cbd5e1; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+  .provider-info h3 { font-size: 16px; color: var(--text-main); margin-bottom: 4px; }
+  .provider-info p { font-size: 13px; color: var(--text-muted); margin-bottom: 2px; }
+  
+  /* ====== BOTTOM NAV ====== */
+  #bottom-nav {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    height: 65px; background: var(--surface);
+    display: flex; justify-content: space-around; align-items: center;
+    border-top: 1px solid var(--border); z-index: 40;
+    transform: translateY(100%); transition: transform 0.3s;
+  }
+  #bottom-nav.visible { transform: translateY(0); }
+  .nav-item { display: flex; flex-direction: column; align-items: center; color: var(--text-muted); font-size: 12px; cursor: pointer; width: 25%; }
+  .nav-item.active { color: var(--primary); font-weight: 600; }
+  .nav-icon { font-size: 24px; margin-bottom: 4px; }
+
+  /* ====== MODALS & DEMO PANEL ====== */
+  .modal-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 200; display: none; justify-content: center; align-items: center; }
+  .modal-overlay.active { display: flex; }
+  .modal-content { background: white; padding: 24px; border-radius: 16px; width: 300px; text-align: center; }
+  
+  #demo-panel-btn { position: absolute; top: 80px; right: -20px; background: var(--text-main); color: white; padding: 8px 24px 8px 12px; border-radius: 20px 0 0 20px; z-index: 150; cursor: pointer; font-size: 12px; opacity: 0.8; transition: right 0.2s; }
+  #demo-panel-btn:hover { right: 0; opacity: 1; }
+  #demo-panel { display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 160; flex-direction: column; padding: 40px 20px; overflow-y: auto; color: white; }
+  #demo-panel.active { display: flex; }
+  #demo-panel .btn { background: #374151; margin-bottom: 8px; }
+  
+  .badge { display: inline-block; padding: 4px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+  .badge.pending { background: #fef3c7; color: #d97706; }
+  .badge.approved { background: #d1fae5; color: #059669; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="splash" class="screen active">
+    <h1>ServicePro</h1>
+    <p style="margin-top: 10px;">Marketplace</p>
+  </div>
+
+  <div id="welcome" class="screen">
+    <div class="hero-img">🤝</div>
+    <div style="padding: 24px;">
+      <h2 style="font-size: 24px; margin-bottom: 8px;">Find Trusted Professionals</h2>
+      <p style="color: var(--text-muted); margin-bottom: 32px; line-height: 1.5;">Connect with lawyers, consultants and experts near you instantly.</p>
+      <button class="btn btn-primary" onclick="nav('login')">Continue with Phone</button>
+      <button class="btn btn-outline" onclick="nav('login')">Continue with Google</button>
+    </div>
+  </div>
+
+  <div id="login" class="screen">
+    <div class="app-bar">
+      <button class="back-btn" onclick="nav('welcome')">←</button> Login
+    </div>
+    <div class="scrollable" style="padding-top: 24px;">
+      <div class="input-group">
+        <label>Phone Number</label>
+        <input type="tel" id="login-phone" placeholder="+91 99999 99999" value="9876543210">
+      </div>
+      <div class="input-group">
+        <label>OTP</label>
+        <input type="number" placeholder="Enter 1234" value="1234">
+      </div>
+      <div style="padding: 16px;">
+        <button class="btn btn-primary" onclick="mockLogin()">Verify & Login</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="home" class="screen">
+    <div class="app-bar">Home</div>
+    <div class="scrollable">
+      <div class="search-bar" onclick="alert('Mock Search Triggered')">🔍 Search professionals...</div>
+      <div class="categories" id="home-categories"></div>
+      <div style="padding: 16px 16px 0; font-weight: bold; font-size: 18px;">Featured Professionals</div>
+      <div id="home-feed"></div>
+    </div>
+  </div>
+
+  <div id="provider-details" class="screen">
+    <div class="app-bar">
+      <button class="back-btn" onclick="nav('home')">←</button> Profile
+    </div>
+    <div class="scrollable">
+      <div style="text-align: center; padding: 24px; background: white; border-bottom: 1px solid var(--border);">
+        <div id="pd-avatar" style="width: 80px; height: 80px; border-radius: 40px; background: #cbd5e1; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; font-size: 32px;"></div>
+        <h2 id="pd-name">Name</h2>
+        <p id="pd-category" style="color: var(--primary); font-weight: 600; margin: 4px 0;">Category</p>
+        <p id="pd-meta" style="color: var(--text-muted); font-size: 14px;">Exp • Location</p>
+        <p id="pd-rating" style="margin-top: 8px;">⭐ 4.8</p>
+      </div>
+      <div class="card" style="margin-top: 16px;">
+        <h3 style="margin-bottom: 8px;">About</h3>
+        <p style="color: var(--text-muted); font-size: 14px; line-height: 1.5;">Professional and verified expert ready to help you with your requirements.</p>
+      </div>
+      <div style="padding: 16px; display: flex; gap: 12px;">
+        <button class="btn btn-outline" style="flex: 1;" onclick="alert('Mock Call Triggered')">📞 Call</button>
+        <button class="btn btn-success" style="flex: 1;" onclick="alert('Mock WhatsApp Triggered')">💬 WhatsApp</button>
+      </div>
+      <div style="padding: 0 16px;">
+        <button class="btn btn-primary" onclick="nav('send-enquiry')">✉️ Send Enquiry</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="send-enquiry" class="screen">
+    <div class="app-bar">
+      <button class="back-btn" onclick="nav('provider-details')">←</button> New Enquiry
+    </div>
+    <div class="scrollable" style="padding-top: 24px;">
+      <div class="input-group">
+        <label>Title/Subject</label>
+        <input type="text" id="eq-title" placeholder="E.g. Property Registration Help">
+      </div>
+      <div class="input-group">
+        <label>Description</label>
+        <textarea id="eq-desc" rows="4" placeholder="Detail your requirements..."></textarea>
+      </div>
+      <div class="input-group">
+        <label>Your Location</label>
+        <input type="text" id="eq-loc" placeholder="City">
+      </div>
+      <div style="padding: 16px;">
+        <button class="btn btn-primary" onclick="submitEnquiry()">Submit Enquiry</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="enquiries" class="screen">
+    <div class="app-bar">My Enquiries</div>
+    <div class="scrollable" id="enquiries-list" style="padding-top: 12px;"></div>
+  </div>
+
+  <div id="provider-reg-1" class="screen">
+    <div class="app-bar">Become a Professional</div>
+    <div class="scrollable" style="padding-top: 24px;">
+      <h3 style="padding: 0 16px 16px;">Step 1: Basic Information</h3>
+      <div class="input-group">
+        <label>Full Name</label>
+        <input type="text" id="pr-name" placeholder="John Doe">
+      </div>
+      <div class="input-group">
+        <label>Category</label>
+        <select id="pr-category">
+          <option>Lawyer</option>
+          <option>Chartered Accountant</option>
+          <option>Land Documentation</option>
+          <option>Property Registration</option>
+          <option>Notary</option>
+          <option>GST Consultant</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>Years of Experience</label>
+        <input type="number" id="pr-exp" placeholder="5">
+      </div>
+      <div class="input-group">
+        <label>City</label>
+        <input type="text" id="pr-city" placeholder="Indore">
+      </div>
+      <div style="padding: 16px;">
+        <button class="btn btn-primary" onclick="nav('provider-reg-2')">Next Step</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="provider-reg-2" class="screen">
+    <div class="app-bar">
+      <button class="back-btn" onclick="nav('provider-reg-1')">←</button> Business Info
+    </div>
+    <div class="scrollable" style="padding-top: 24px;">
+      <h3 style="padding: 0 16px 16px;">Step 2: Contact & Details</h3>
+      <div class="input-group">
+        <label>WhatsApp Number</label>
+        <input type="tel" id="pr-phone" placeholder="+91">
+      </div>
+      <div class="input-group">
+        <label>About You</label>
+        <textarea id="pr-about" rows="3" placeholder="I specialize in..."></textarea>
+      </div>
+      <div class="input-group">
+        <label>Profile Photo</label>
+        <input type="file" disabled style="background:#f3f4f6;">
+        <small style="color:var(--text-muted)">Mocked upload</small>
+      </div>
+      <div style="padding: 16px;">
+        <button class="btn btn-primary" onclick="submitProviderRegistration()">Submit Profile</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="provider-pending" class="screen">
+    <div class="app-bar">Verification Status</div>
+    <div class="scrollable" style="display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px;">
+      <div style="font-size: 64px; margin-bottom: 16px;">⏳</div>
+      <h2>Profile Under Review</h2>
+      <p style="color: var(--text-muted); margin: 16px 0 32px;">Your professional profile has been submitted and is awaiting admin approval. You will be notified once verified.</p>
+      <button class="btn btn-outline" onclick="nav('home')">Back to Home</button>
+    </div>
+  </div>
+
+  <div id="provider-dashboard" class="screen">
+    <div class="app-bar">Dashboard</div>
+    <div class="scrollable">
+      <div style="padding: 16px; background: var(--primary); color: white;">
+        <h2 id="pdash-name">Welcome!</h2>
+        <p>Your profile is Live & Verified ✅</p>
+      </div>
+      <div style="display: flex; padding: 16px; gap: 12px;">
+        <div class="card" style="flex:1; margin:0; text-align:center;">
+          <h2 style="color: var(--primary);">124</h2>
+          <p style="font-size: 12px; color: var(--text-muted);">Profile Views</p>
+        </div>
+        <div class="card" style="flex:1; margin:0; text-align:center;">
+          <h2 style="color: var(--primary);" id="pdash-lead-count">0</h2>
+          <p style="font-size: 12px; color: var(--text-muted);">New Leads</p>
+        </div>
+      </div>
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <h4>Subscription</h4>
+            <p style="font-size: 12px; color: var(--text-muted);" id="pdash-sub">Free Tier</p>
+          </div>
+          <button class="btn btn-primary" style="width: auto; padding: 8px 16px; margin:0;" onclick="showModal('Upgrade Plan', 'Choose between ₹99/Mo or ₹999/Yr (Mocked).')">Upgrade</button>
+        </div>
+      </div>
+      <div style="padding: 16px;">
+        <button class="btn btn-primary" onclick="renderLeads(); nav('provider-leads')">View Leads</button>
+        <button class="btn btn-outline" onclick="alert('Edit Profile Mock')">Edit Profile</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="provider-leads" class="screen">
+    <div class="app-bar">
+      <button class="back-btn" onclick="nav('provider-dashboard')">←</button> Customer Leads
+    </div>
+    <div class="scrollable" id="leads-list" style="padding-top: 12px;"></div>
+  </div>
+
+  <div id="profile" class="screen">
+    <div class="app-bar">My Profile</div>
+    <div class="scrollable">
+      <div style="padding: 24px; text-align: center;">
+        <div style="width: 80px; height: 80px; border-radius: 40px; background: var(--primary); color: white; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; font-size: 32px;">👤</div>
+        <h2 id="prof-phone">User</h2>
+        <p style="color: var(--text-muted);" id="prof-roles">Role: Customer</p>
+      </div>
+      <div class="card">
+        <div style="padding: 12px 0; border-bottom: 1px solid var(--border);" onclick="alert('Edit Mock')">✏️ Edit Personal Details</div>
+        <div style="padding: 12px 0; border-bottom: 1px solid var(--border);" onclick="alert('Settings Mock')">⚙️ Settings</div>
+        <div style="padding: 12px 0; border-bottom: 1px solid var(--border);" onclick="resetDemo()">🗑️ Reset Demo Data</div>
+        <div style="padding: 12px 0; color: #ef4444; font-weight: bold;" onclick="logout()">🚪 Logout</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bottom-nav">
+    <div class="nav-item active" onclick="tabNav('home')">
+      <div class="nav-icon">🏠</div><span>Home</span>
+    </div>
+    <div class="nav-item" onclick="tabNav('enquiries')">
+      <div class="nav-icon">📨</div><span>Enquiries</span>
+    </div>
+    <div class="nav-item" onclick="tabNav('provider')">
+      <div class="nav-icon">💼</div><span>Professional</span>
+    </div>
+    <div class="nav-item" onclick="tabNav('profile')">
+      <div class="nav-icon">👤</div><span>Profile</span>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="global-modal">
+    <div class="modal-content">
+      <h3 id="modal-title" style="margin-bottom: 8px;">Title</h3>
+      <p id="modal-desc" style="color: var(--text-muted); font-size: 14px; margin-bottom: 24px;">Desc</p>
+      <button class="btn btn-primary" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+
+  <div id="demo-panel-btn" onclick="toggleDemoPanel()">Demo Controls 🛠</div>
+  <div id="demo-panel">
+    <h2 style="margin-bottom: 20px;">Investor Demo Panel</h2>
+    <p style="margin-bottom: 16px; font-size: 12px; color: #9ca3af;">Simulate backend/admin actions locally.</p>
+    
+    <button class="btn" onclick="demoApproveProvider()">Approve Provider Profile</button>
+    <button class="btn" onclick="demoRejectProvider()">Reject Provider Profile</button>
+    <button class="btn" onclick="demoGenerateLead()">Generate Sample Lead</button>
+    <button class="btn" onclick="demoForceUpdate()">Trigger Force Update Popup</button>
+    <button class="btn" onclick="demoAnnouncement()">Trigger Announcement</button>
+    <button class="btn btn-success" style="margin-top:20px;" onclick="toggleDemoPanel()">Close Panel</button>
+  </div>
+
+</div>
+
+<script>
+/* ====== STATE MANAGEMENT ====== */
+const STORAGE_KEY = 'service_app_data';
+let state = {
+  user: null, // { phone, isProvider, providerStatus: 'none'|'pending'|'approved', providerData: {} }
+  providers: [],
+  enquiries: [],
+  leads: []
+};
+
+// Emojis for avatars
+const avatars = ['👨🏻‍💼', '👩🏽‍💼', '👨🏾‍💻', '👩🏻‍💻', '🧑🏽‍⚖️', '👨🏻‍🏫'];
+
+/* ====== INITIALIZATION & MOCK DATA ====== */
+function init() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    state = JSON.parse(saved);
+  } else {
+    generateMockProviders();
+    saveState();
+  }
+
+  // Splash logic
+  setTimeout(() => {
+    document.getElementById('splash').classList.add('fade-out');
+    if (state.user) {
+      document.getElementById('bottom-nav').classList.add('visible');
+      nav('home');
+    } else {
+      nav('welcome');
+    }
+  }, 2000);
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function generateMockProviders() {
+  const categories = ['Lawyer', 'Land Documentation', 'Property Registration', 'Notary', 'GST Consultant', 'Chartered Accountant'];
+  const names = ['Amit Sharma', 'Priya Verma', 'Rahul Singh', 'Sneha Patel', 'Vikram Gupta', 'Neha Kumar', 'Rohan Jain', 'Pooja Mehta', 'Karan Desai', 'Anjali Reddy'];
+  const cities = ['Indore', 'Bhopal', 'Mumbai', 'Delhi', 'Pune'];
+
+  categories.forEach(cat => {
+    for(let i=0; i<10; i++) {
+      state.providers.push({
+        id: 'prov_' + Math.random().toString(36).substr(2, 9),
+        name: names[i % names.length] + ' ' + (i+1),
+        category: cat,
+        exp: Math.floor(Math.random() * 15) + 2,
+        rating: (Math.random() * 1 + 4).toFixed(1),
+        city: cities[i % cities.length],
+        avatar: avatars[Math.floor(Math.random() * avatars.length)]
+      });
+    }
+  });
+}
+
+/* ====== NAVIGATION ====== */
+let currentScreenId = '';
+let activeProviderId = null;
+
+function nav(screenId) {
+  // Hide all screens
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  // Show target
+  const target = document.getElementById(screenId);
+  if(target) target.classList.add('active');
+  currentScreenId = screenId;
+
+  // Manage Bottom Nav UI
+  const tabs = document.querySelectorAll('.nav-item');
+  tabs.forEach(t => t.classList.remove('active'));
+  
+  if (['home', 'enquiries', 'profile'].includes(screenId)) {
+    tabs[["home","enquiries","provider","profile"].indexOf(screenId)].classList.add('active');
+  }
+
+  // Screen specific rendering
+  if(screenId === 'home') renderHome();
+  if(screenId === 'enquiries') renderEnquiries();
+  if(screenId === 'profile') renderProfile();
+}
+
+function tabNav(tab) {
+  if (tab === 'provider') {
+    handleProviderTabFlow();
+  } else {
+    nav(tab);
+  }
+}
+
+/* ====== AUTH FLOW ====== */
+function mockLogin() {
+  const phone = document.getElementById('login-phone').value;
+  if(!phone) return alert('Enter phone');
+  
+  // Create default customer
+  state.user = { 
+    phone: phone, 
+    isProvider: false, 
+    providerStatus: 'none', 
+    providerData: null 
+  };
+  saveState();
+  document.getElementById('bottom-nav').classList.add('visible');
+  nav('home');
+}
+
+function logout() {
+  state.user = null;
+  saveState();
+  document.getElementById('bottom-nav').classList.remove('visible');
+  nav('welcome');
+}
+
+/* ====== HOME SCREEN ====== */
+function renderHome() {
+  const cats = ['Lawyer', 'Land Documentation', 'Property Registration', 'Notary', 'GST Consultant', 'Chartered Accountant'];
+  document.getElementById('home-categories').innerHTML = cats.map(c => 
+    `<div class="category-chip" onclick="alert('Filter by: ${c}')">${c}</div>`
+  ).join('');
+
+  // Show random 5 featured
+  const featured = state.providers.sort(() => 0.5 - Math.random()).slice(0, 5);
+  document.getElementById('home-feed').innerHTML = featured.map(p => `
+    <div class="card provider-card" onclick="openProvider('${p.id}')">
+      <div class="provider-avatar">${p.avatar}</div>
+      <div class="provider-info" style="flex:1;">
+        <h3>${p.name}</h3>
+        <p>${p.category}</p>
+        <p>${p.exp} Yrs Exp • ${p.city}</p>
+        <p style="margin-top:4px;">⭐ ${p.rating}</p>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ====== PROVIDER DETAILS ====== */
+function openProvider(id) {
+  const p = state.providers.find(x => x.id === id);
+  if(!p) return;
+  activeProviderId = p.id;
+  
+  document.getElementById('pd-avatar').innerText = p.avatar;
+  document.getElementById('pd-name').innerText = p.name;
+  document.getElementById('pd-category').innerText = p.category;
+  document.getElementById('pd-meta').innerText = `${p.exp} Years Exp • ${p.city}`;
+  document.getElementById('pd-rating').innerText = `⭐ ${p.rating}`;
+  
+  nav('provider-details');
+}
+
+/* ====== ENQUIRY FLOW ====== */
+function submitEnquiry() {
+  const title = document.getElementById('eq-title').value;
+  const desc = document.getElementById('eq-desc').value;
+  if(!title || !desc) return alert('Fill all fields');
+
+  state.enquiries.push({
+    id: Date.now(),
+    providerId: activeProviderId,
+    title: title,
+    date: new Date().toLocaleDateString(),
+    status: 'Sent'
+  });
+  saveState();
+  
+  document.getElementById('eq-title').value = '';
+  document.getElementById('eq-desc').value = '';
+  showModal('Success', 'Your enquiry has been sent to the professional.');
+  nav('provider-details');
+}
+
+function renderEnquiries() {
+  const list = document.getElementById('enquiries-list');
+  if(state.enquiries.length === 0) {
+    list.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-muted);">No enquiries sent yet.</div>`;
+    return;
+  }
+  
+  list.innerHTML = state.enquiries.map(e => `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+        <h4 style="margin:0;">${e.title}</h4>
+        <span class="badge pending">${e.status}</span>
+      </div>
+      <p style="font-size:12px; color:var(--text-muted);">Date: ${e.date}</p>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button class="btn btn-outline" style="padding:6px; margin:0;" onclick="alert('View Mock')">View</button>
+        <button class="btn" style="padding:6px; margin:0; color:#ef4444; border:1px solid #ef4444; background:transparent;" onclick="deleteEnquiry(${e.id})">Delete</button>
+      </div>
+    </div>
+  `).reverse().join('');
+}
+
+function deleteEnquiry(id) {
+  state.enquiries = state.enquiries.filter(e => e.id !== id);
+  saveState();
+  renderEnquiries();
+}
+
+/* ====== PROVIDER ROLE FLOW ====== */
+function handleProviderTabFlow() {
+  const tabs = document.querySelectorAll('.nav-item');
+  tabs.forEach(t => t.classList.remove('active'));
+  tabs[2].classList.add('active'); // highlight Provider tab
+
+  if (!state.user) return;
+
+  if (state.user.providerStatus === 'none') {
+    nav('provider-reg-1');
+  } else if (state.user.providerStatus === 'pending') {
+    nav('provider-pending');
+  } else if (state.user.providerStatus === 'approved') {
+    document.getElementById('pdash-name').innerText = `Welcome, ${state.user.providerData.name}`;
+    document.getElementById('pdash-lead-count').innerText = state.leads.length;
+    nav('provider-dashboard');
+  }
+}
+
+function submitProviderRegistration() {
+  const name = document.getElementById('pr-name').value;
+  const cat = document.getElementById('pr-category').value;
+  if(!name) return alert('Enter name in Step 1');
+
+  state.user.providerStatus = 'pending';
+  state.user.providerData = { name: name, category: cat };
+  saveState();
+  nav('provider-pending');
+}
+
+function renderLeads() {
+  const list = document.getElementById('leads-list');
+  if(state.leads.length === 0) {
+    list.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-muted);">No leads received yet.</div>`;
+    return;
+  }
+  
+  list.innerHTML = state.leads.map(l => `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+        <h4 style="margin:0;">${l.customerName}</h4>
+        <span style="font-size:12px; color:var(--text-muted);">${l.date}</span>
+      </div>
+      <p style="font-size:14px; margin-bottom:4px;"><strong>Req:</strong> ${l.req}</p>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button class="btn btn-outline" style="padding:6px; margin:0;" onclick="alert('Calling Customer')">📞</button>
+        <button class="btn btn-success" style="padding:6px; margin:0;" onclick="alert('WhatsApp Customer')">💬</button>
+        <button class="btn btn-primary" style="padding:6px; margin:0; flex:1;" onclick="alert('Marked Complete')">Complete</button>
+      </div>
+    </div>
+  `).reverse().join('');
+}
+
+/* ====== PROFILE TAB ====== */
+function renderProfile() {
+  if(!state.user) return;
+  document.getElementById('prof-phone').innerText = state.user.phone;
+  let role = "Customer";
+  if(state.user.providerStatus === 'approved') role = "Customer + Professional";
+  else if (state.user.providerStatus === 'pending') role = "Customer (Pro Pending)";
+  document.getElementById('prof-roles').innerText = `Role: ${role}`;
+}
+
+/* ====== MODAL / UTILS ====== */
+function showModal(title, desc) {
+  document.getElementById('modal-title').innerText = title;
+  document.getElementById('modal-desc').innerText = desc;
+  document.getElementById('global-modal').classList.add('active');
+}
+function closeModal() {
+  document.getElementById('global-modal').classList.remove('active');
+}
+function resetDemo() {
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+}
+
+/* ====== INVESTOR DEMO CONTROLS ====== */
+function toggleDemoPanel() {
+  const p = document.getElementById('demo-panel');
+  p.classList.toggle('active');
+}
+
+function demoApproveProvider() {
+  if(!state.user || state.user.providerStatus !== 'pending') return alert('Create a provider profile first (via Professional tab).');
+  state.user.providerStatus = 'approved';
+  state.user.isProvider = true;
+  saveState();
+  alert('Provider Approved! Check Professional Tab.');
+  toggleDemoPanel();
+  if(currentScreenId === 'provider-pending') handleProviderTabFlow();
+}
+
+function demoRejectProvider() {
+  if(!state.user || state.user.providerStatus !== 'pending') return alert('Create a provider profile first.');
+  state.user.providerStatus = 'none';
+  saveState();
+  alert('Provider Rejected! Check Professional Tab.');
+  toggleDemoPanel();
+  if(currentScreenId === 'provider-pending') handleProviderTabFlow();
+}
+
+function demoGenerateLead() {
+  if(state.user?.providerStatus !== 'approved') return alert('Must be an approved provider to receive leads.');
+  state.leads.push({
+    customerName: 'Demo User ' + Math.floor(Math.random()*100),
+    req: 'Need consultation regarding property registration ASAP.',
+    date: new Date().toLocaleDateString()
+  });
+  saveState();
+  alert('New lead generated! Check Professional Dashboard.');
+  toggleDemoPanel();
+  if(currentScreenId === 'provider-dashboard') handleProviderTabFlow();
+  if(currentScreenId === 'provider-leads') renderLeads();
+}
+
+function demoForceUpdate() {
+  toggleDemoPanel();
+  showModal('Update Required', 'A new version of ServicePro is available. Please update to continue.');
+  // Override close button to simulate forced lock
+  document.querySelector('.modal-content .btn').innerText = 'Update Now';
+  document.querySelector('.modal-content .btn').onclick = () => { alert('Redirecting to App Store...'); closeModal(); };
+}
+
+function demoAnnouncement() {
+  toggleDemoPanel();
+  showModal('Important Update', '🚀 50+ new verified lawyers have been added in Indore! Check them out in the search tab.');
+}
+
+// Boot up
+window.onload = init;
+</script>
+</body>
+</html>
